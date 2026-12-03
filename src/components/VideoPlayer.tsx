@@ -4,7 +4,9 @@ import { Maximize, Minimize, Pause, Play, RotateCcw, RotateCw } from "lucide-rea
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, beacon, positionKey, store, type SavedPosition } from "@/lib/client";
 import { formatTime } from "@/lib/format";
+import type { Place } from "@/lib/place";
 import type { Rect } from "@/lib/watermark";
+import { Globe } from "./Globe";
 import { Watermark } from "./Watermark";
 
 interface Props {
@@ -20,6 +22,8 @@ interface Props {
   reviewAt: number | null;
   /** Админ алдын ала қарағанда прогресс жазылмайды. */
   track: boolean;
+  /** Алғашқы кадр шыққанша глобус осы жерді көрсетіп тұрады. */
+  place?: Place | null;
 }
 
 const SPEEDS = [1, 1.25, 1.5, 1.75, 2, 0.75];
@@ -30,10 +34,11 @@ type IosVideo = HTMLVideoElement & {
   webkitPresentationMode?: string;
 };
 
-export function VideoPlayer({ materialId, versionId, title, email, duration, camera, saved, reviewAt, track }: Props) {
+export function VideoPlayer({ materialId, versionId, title, email, duration, camera, saved, reviewAt, track, place }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [src, setSrc] = useState<string | null>(null);
+  const [shown, setShown] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [time, setTime] = useState(reviewAt ?? saved.t);
@@ -277,6 +282,20 @@ export function VideoPlayer({ materialId, versionId, title, email, duration, cam
     v.load();
   }
 
+  /** Ұзақ үзілістен кейін уақытша сілтеменің мерзімі өтеді: жаңасын алып, сол жерден жалғастырамыз. */
+  const healed = useRef(0);
+  function onFail() {
+    if (!src) return;
+    if (length > 0 && time > 0 && Date.now() - healed.current > 60_000) {
+      healed.current = Date.now();
+      const again = playing;
+      retry();
+      if (again) void videoRef.current?.play().catch(() => {});
+      return;
+    }
+    setProblem((p) => p ?? "load");
+  }
+
   const percent = length > 0 ? (time / length) * 100 : 0;
 
   return (
@@ -309,6 +328,7 @@ export function VideoPlayer({ materialId, versionId, title, email, duration, cam
           setTime(start);
           lastSaved.current = { t: start, at: Date.now() };
         }}
+        onLoadedData={() => setShown(true)}
         onTimeUpdate={(e) => {
           if (!arrived(e.currentTarget)) return;
           if (!dragging.current) setTime(e.currentTarget.currentTime);
@@ -336,8 +356,14 @@ export function VideoPlayer({ materialId, versionId, title, email, duration, cam
           setWaiting(false);
           arrived(e.currentTarget);
         }}
-        onError={() => src && setProblem((p) => p ?? "load")}
+        onError={onFail}
       />
+
+      {!shown && (
+        <div className="player__cover" aria-hidden="true">
+          <Globe night place={place} />
+        </div>
+      )}
 
       <button
         className="player__tap"

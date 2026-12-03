@@ -7,7 +7,7 @@ export function CopyMail({ email }: { email: string }) {
   const [done, setDone] = useState(false);
   return (
     <button
-      className="btn btn--primary"
+      className="btn btn--light btn--large"
       onClick={async () => {
         await navigator.clipboard.writeText(email);
         setDone(true);

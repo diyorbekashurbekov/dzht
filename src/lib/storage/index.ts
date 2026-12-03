@@ -10,6 +10,11 @@ export interface RangeResult {
   total: number;
 }
 
+export interface StoredPart {
+  n: number;
+  size: number;
+}
+
 /** Жабық файл қоймасы. Оқушыға қойманың сілтемесі ешқашан берілмейді. */
 export interface Storage {
   size(key: string): Promise<number>;
@@ -20,6 +25,8 @@ export interface Storage {
   startMultipart(key: string, contentType: string): Promise<string>;
   /** Бір бөлікті жүктеуге арналған уақытша мекенжай (тек админ браузеріне). */
   partUrl(key: string, multipartId: string, partNumber: number, uploadId: string): Promise<string>;
+  /** Қоймаға толық жеткен бөліктер. Үзілген жүктеу осы жерден жалғасады. Жүктеу табылмаса — null. */
+  listParts(key: string, multipartId: string): Promise<StoredPart[] | null>;
   finishMultipart(key: string, multipartId: string): Promise<void>;
   abortMultipart(key: string, multipartId: string): Promise<void>;
 }

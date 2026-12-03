@@ -2,11 +2,11 @@
 
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { applyVersion, publishMaterial, renameMaterial } from "@/lib/admin/actions";
 import type { Zone } from "@/lib/db/schema";
 import { formatBytes, formatDuration } from "@/lib/format";
+import { useUploads } from "@/lib/upload-queue";
 import { VideoPlayer } from "../VideoPlayer";
 import { CameraZone } from "./CameraZone";
 import { PublishSwitch } from "./parts";
@@ -30,21 +30,46 @@ interface Props {
   current: VersionInfo | null;
   pending: VersionInfo | null;
   failed: string | null;
+  /** Жарты жолда қалған жүктеу. */
+  stalled: { name: string; percent: number } | null;
 }
 
-const HINT = {
-  video: "MP4 (H.264) форматындағы видео. Үлкен файл бөлшектеп жүктеледі, интернет үзілсе жалғасады.",
-  block: "Тек .docx. Кестелер мен суреттер сақталады. Түпнұсқа файл оқушыларға берілмейді.",
+const FACTS = {
+  video: ["Бір видео ең көбі 10 ГБ", "MP4 немесе MOV", "Интернет үзілсе, тоқтаған жерінен жалғасады"],
+  block: ["Тек .docx, ең көбі 60 МБ", "Кестелер мен суреттер сақталады", "Түпнұсқа файл оқушыға берілмейді"],
 };
 
-export function MaterialEditor({ material, topic, email, current, pending, failed }: Props) {
+export function MaterialEditor({ material, topic, email, current, pending, failed, stalled }: Props) {
   const { run, pending: busy } = useAct();
   const toast = useToast();
-  const router = useRouter();
   const [title, setTitle] = useState(material.title);
   const isVideo = material.kind === "video";
+  const jobs = useUploads();
+  const uploading = jobs.some((j) => j.targetId === material.id && j.state !== "done");
+  const place = { title: material.title, href: `/admin/material/${material.id}`, parent: `/admin/taqyryp/${topic.id}` };
   const fileMeta = (v: VersionInfo) =>
     [v.name, formatBytes(v.sizeBytes), isVideo ? formatDuration(v.durationSeconds) : `${v.pages.length} бет`].filter(Boolean).join(", ");
+
+  const file = current && (
+    <div className="panel">
+      <h2>{isVideo ? "Қазіргі видео" : "Қазіргі блок"}</h2>
+      <p className="muted num">{fileMeta(current)}</p>
+      <Warnings list={current.warnings} />
+      <div className="add-row">
+        <Uploader
+          purpose={material.kind}
+          targetId={material.id}
+          {...place}
+          label={isVideo ? "Видеоны ауыстыру" : "Word файлын ауыстыру"}
+          compact
+          onDone={() => toast("Жаңа файл жүктелді. Қарап шығып, қолданыңыз.")}
+        />
+        <Link className="btn btn--small" href={isVideo ? `/sabaq/${material.id}` : `/blok/${material.id}`}>
+          Оқушы бетінде ашу
+        </Link>
+      </div>
+    </div>
+  );
 
   return (
     <>
@@ -58,6 +83,17 @@ export function MaterialEditor({ material, topic, email, current, pending, faile
           <PublishSwitch on={material.isPublished} disabled={busy} onChange={(v) => run(() => publishMaterial(material.id, v), v ? "Жарияланды" : "Жасырылды")} />
         )}
       </div>
+
+      {current && !material.isPublished && (
+        <div className="strip" data-tone="todo">
+          <p>
+            <b>{isVideo ? "Видео дайын," : "Блок дайын,"}</b> бірақ оқушыларға көрінбейді.
+          </p>
+          <button type="button" className="btn btn--primary" disabled={busy} onClick={() => run(() => publishMaterial(material.id, true), "Жарияланды")}>
+            Жариялау
+          </button>
+        </div>
+      )}
 
       <form
         className="inline-form"
@@ -80,6 +116,12 @@ export function MaterialEditor({ material, topic, email, current, pending, faile
       {failed && (
         <p className="note note--error" style={{ marginTop: 20 }} role="alert">
           Соңғы файл қабылданбады: {failed}
+        </p>
+      )}
+
+      {stalled && !uploading && (
+        <p className="note" style={{ marginTop: 20 }}>
+          <b>«{stalled.name}»</b> файлының <span className="num">{stalled.percent}%</span>-ы жүктелген. Сол файлды қайта таңдасаңыз, тоқтаған жерінен жалғасады.
         </p>
       )}
 
@@ -117,37 +159,25 @@ export function MaterialEditor({ material, topic, email, current, pending, faile
       <section className="section">
         {current ? (
           <>
-            <h2>{isVideo ? "Қазіргі видео" : "Қазіргі блок"}</h2>
-            <p className="muted num">{fileMeta(current)}</p>
-            <div className="add-row" style={{ alignItems: "center" }}>
-              <Uploader
-                purpose={material.kind}
-                targetId={material.id}
-                label={isVideo ? "Видеоны ауыстыру" : "Word файлын ауыстыру"}
-                compact
-                onDone={() => {
-                  toast("Жаңа файл жүктелді. Қарап шығып, қолданыңыз.");
-                  router.refresh();
-                }}
-              />
-              <Link className="btn btn--small" href={isVideo ? `/sabaq/${material.id}` : `/blok/${material.id}`}>
-                Оқушы бетінде ашу
-              </Link>
-            </div>
-            <Warnings list={current.warnings} />
-            {isVideo ? <CameraZone key={current.id} materialId={material.id} versionId={current.id} initial={current.cameraZone} email={email} /> : <Pages list={current.pages} />}
+            {isVideo ? (
+              <CameraZone key={current.id} materialId={material.id} versionId={current.id} initial={current.cameraZone} email={email}>
+                {file}
+              </CameraZone>
+            ) : (
+              <>
+                {file}
+                <Pages list={current.pages} />
+              </>
+            )}
           </>
         ) : (
           <Uploader
             purpose={material.kind}
             targetId={material.id}
+            {...place}
             label={isVideo ? "Видео таңдау" : "Word файлын таңдау"}
-            hint={HINT[material.kind]}
-            primary
-            onDone={() => {
-              toast("Файл жүктелді");
-              router.refresh();
-            }}
+            facts={FACTS[material.kind]}
+            onDone={() => toast("Файл жүктелді")}
           />
         )}
       </section>

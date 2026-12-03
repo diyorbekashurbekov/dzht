@@ -9,6 +9,7 @@ export default async function StudentLayout({ children }: { children: React.Reac
     <>
       <header className="topbar">
         <Link className="brand" href="/">
+          <i className="brand__mark" aria-hidden="true" />
           Дүние жүзі тарихы
         </Link>
         <StudentNav kind="top" />

@@ -1,14 +1,18 @@
 import { and, eq } from "drizzle-orm";
-import { ChevronLeft } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MaterialRows } from "@/components/MaterialRows";
+import { NavBar } from "@/components/NavBar";
+import { BACK, FORWARD, Screen } from "@/components/Screen";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { requireCourse } from "@/lib/access";
 import { safeNext } from "@/lib/auth/flow";
 import { clampPosition, getMaterial, getSyllabus, materialHref } from "@/lib/course";
 import { db } from "@/lib/db";
 import { materialVersions, videoProgress } from "@/lib/db/schema";
+import { formatDuration } from "@/lib/format";
+import { placeOf } from "@/lib/place";
 
 export const metadata: Metadata = { title: "Сабақ" };
 
@@ -47,56 +51,65 @@ export default async function LessonPage({ params, searchParams }: Props) {
   const at = q.t !== undefined && /^\d{1,5}$/.test(q.t) ? Number(q.t) : null;
   const backTo = q.qaitu ? safeNext(q.qaitu) : null;
 
+  const now = topic?.items[index];
+
   return (
-    <main className="lesson">
-      <div className="lesson__bar">
-        <Link className="backlink" href={backTo ?? (topic ? `/taqyryp/${lesson.topicId}` : "/")}>
-          <ChevronLeft size={22} />
-          {backTo ? "Тестке оралу" : lesson.topicTitle}
-        </Link>
-      </div>
-      {version ? (
-        <VideoPlayer
-          key={`${id}-${version.id}`}
-          materialId={id}
-          versionId={version.id}
-          title={lesson.title}
-          email={viewer.email}
-          duration={version.durationSeconds}
-          camera={version.cameraZone}
-          saved={{
-            t: clampPosition(progress?.positionSeconds ?? 0, version.durationSeconds),
-            at: progress?.updatedAt.getTime() ?? 0,
-          }}
-          reviewAt={at}
-          track={!previewing}
-        />
-      ) : (
-        <p className="empty" style={{ padding: "28px var(--gutter)" }}>
-          Бұл сабақтың видеосы әлі жүктелмеген.
-        </p>
-      )}
-      <div className="lesson__body">
-        <h1>{lesson.title}</h1>
-        {lesson.isDraft && <p className="note" style={{ marginTop: 14 }}>Бұл сабақ жарияланбаған. Оқушылар оны көрмейді.</p>}
-        {backTo ? (
-          <Link className="btn btn--primary" href={backTo}>
-            Тестке оралу
-          </Link>
-        ) : (
-          next && (
-            <Link className="btn btn--primary" href={materialHref(next.kind, next.id)}>
-              {NEXT_LABEL[next.kind]}
+    <Screen>
+      <main className="lesson">
+        <NavBar back={{ href: backTo ?? (topic ? `/taqyryp/${lesson.topicId}` : "/"), label: backTo ? "Тестке оралу" : lesson.topicTitle }} title={lesson.topicTitle} fixed />
+        <div className="lesson__stage">
+          {version ? (
+            <VideoPlayer
+              key={`${id}-${version.id}`}
+              materialId={id}
+              versionId={version.id}
+              title={lesson.title}
+              email={viewer.email}
+              duration={version.durationSeconds}
+              camera={version.cameraZone}
+              saved={{
+                t: clampPosition(progress?.positionSeconds ?? 0, version.durationSeconds),
+                at: progress?.updatedAt.getTime() ?? 0,
+              }}
+              reviewAt={at}
+              track={!previewing}
+              place={placeOf(lesson.topicTitle)}
+            />
+          ) : (
+            <p className="empty">Бұл сабақтың видеосы әлі жүктелмеген.</p>
+          )}
+        </div>
+        <div className="lesson__body">
+          <h1>{lesson.title}</h1>
+          <p className="lesson__meta num">
+            {[topic && index >= 0 ? `${index + 1}-қадам, барлығы ${topic.items.length}` : "", formatDuration(version?.durationSeconds), now?.done ? "көрілген" : ""].filter(Boolean).join(", ")}
+          </p>
+          {lesson.isDraft && <p className="note">Бұл сабақ жарияланбаған. Оқушылар оны көрмейді.</p>}
+          {backTo ? (
+            <Link className="btn btn--primary btn--large" href={backTo} transitionTypes={BACK}>
+              Тестке оралу
             </Link>
-          )
-        )}
+          ) : (
+            next && (
+              <>
+                <p className="lesson__next">
+                  Сабақтан кейін: <b>{next.title}</b>
+                </p>
+                <Link className="btn btn--primary btn--large" href={materialHref(next.kind, next.id)} transitionTypes={FORWARD}>
+                  {NEXT_LABEL[next.kind]}
+                  <ArrowRight size={20} strokeWidth={2.4} aria-hidden="true" />
+                </Link>
+              </>
+            )
+          )}
+        </div>
         {topic && !backTo && (
-          <section className="section">
+          <section className="lesson__list">
             <h2>Осы тақырыпта</h2>
             <MaterialRows items={topic.items} locked={false} currentId={id} />
           </section>
         )}
-      </div>
-    </main>
+      </main>
+    </Screen>
   );
 }

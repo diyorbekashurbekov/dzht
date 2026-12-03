@@ -139,6 +139,33 @@ export async function publishMaterial(id: string, on: boolean) {
   });
 }
 
+/** Тақырыптың дайын материалдарын бір басқанда ашады. Дайын емесі жасырын қалады. */
+export async function publishAll(topicId: string) {
+  return admin(async () => {
+    assertId(topicId);
+    const rows = await db
+      .select({ id: materials.id, kind: materials.kind, title: materials.title, status: materialVersions.status, testId: tests.id })
+      .from(materials)
+      .leftJoin(materialVersions, eq(materialVersions.id, materials.currentVersionId))
+      .leftJoin(tests, eq(tests.materialId, materials.id))
+      .where(and(eq(materials.topicId, topicId), eq(materials.isPublished, false), isNull(materials.deletedAt)));
+    const skipped: string[] = [];
+    for (const m of rows) {
+      if (m.kind === "test") {
+        const r = await testReadiness(m.testId ?? "");
+        if (r.total === 0) continue;
+        if (r.incomplete.length > 0) {
+          skipped.push(m.title);
+          continue;
+        }
+      } else if (m.status !== "ready") continue;
+      await db.update(materials).set({ isPublished: true }).where(eq(materials.id, m.id));
+    }
+    await db.update(topics).set({ isPublished: true }).where(eq(topics.id, topicId));
+    return { skipped };
+  });
+}
+
 export async function deleteMaterial(id: string) {
   return admin(async () => {
     assertId(id);

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { Globe } from "@/components/Globe";
 import { getViewer } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Кіру" };
@@ -17,18 +18,22 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   const error = qate ? ERRORS[qate] : undefined;
   return (
     <main className="signin">
-      <div className="signin__title">
-        <div className="signin__spine" aria-hidden="true" />
-        <h1>Дүние жүзі тарихы</h1>
-        <p>Видео сабақтар, блоктар және ДЖТ нұсқалары.</p>
+      <div className="signin__globe">
+        <Globe drag lon={62} />
       </div>
-      <div className="signin__action">
+      <div className="signin__panel">
+        <h1>
+          Дүние жүзі
+          <br />
+          тарихы
+        </h1>
+        <p>Видео сабақтар, блоктар және ДЖТ нұсқалары бір жерде.</p>
         {error && (
           <p className="note note--error" role="alert">
             {error}
           </p>
         )}
-        <a className="btn btn--primary" href="/api/auth/google">
+        <a className="btn btn--primary btn--large" href="/api/auth/google">
           <svg className="google-mark" viewBox="0 0 24 24" aria-hidden="true">
             <path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.2a5.3 5.3 0 0 1-2.3 3.4v2.9h3.7c2.2-2 3.4-5 3.4-8.5Z" />
             <path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.3 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3A11.5 11.5 0 0 0 12 23.5Z" />

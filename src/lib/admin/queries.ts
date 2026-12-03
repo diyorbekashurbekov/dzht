@@ -11,6 +11,7 @@ import {
   passages,
   tests,
   topics,
+  uploads,
   users,
   videoProgress,
   type MaterialKind,
@@ -39,6 +40,8 @@ export interface AdminTopicRow {
   blocks: number;
   tests: number;
   drafts: number;
+  /** Файлы әлі жүктелмеген материалдар. */
+  empty: number;
 }
 
 export async function adminTopics(): Promise<AdminTopicRow[]> {
@@ -52,12 +55,50 @@ export async function adminTopics(): Promise<AdminTopicRow[]> {
       blocks: sql<number>`count(*) filter (where ${materials.kind} = 'block')::int`,
       tests: sql<number>`count(*) filter (where ${materials.kind} = 'test')::int`,
       drafts: sql<number>`count(*) filter (where ${materials.id} is not null and not ${materials.isPublished})::int`,
+      empty: sql<number>`count(*) filter (where ${materials.kind} in ('video', 'block') and ${materials.currentVersionId} is null)::int`,
     })
     .from(topics)
     .leftJoin(materials, and(eq(materials.topicId, topics.id), isNull(materials.deletedAt)))
     .where(isNull(topics.deletedAt))
     .groupBy(topics.id)
     .orderBy(asc(topics.position), asc(topics.createdAt));
+}
+
+export interface AdminOverview {
+  seconds: number;
+  videos: number;
+  blocks: number;
+  questions: number;
+  bytes: number;
+}
+
+/** Курстың қазіргі көлемі. Қойма көлеміне ауыстырылған ескі файлдар да кіреді. */
+export async function adminOverview(): Promise<AdminOverview> {
+  const alive = and(isNull(materials.deletedAt), isNull(topics.deletedAt));
+  const [[m], [q], [b]] = await Promise.all([
+    db
+      .select({
+        videos: sql<number>`count(*) filter (where ${materials.kind} = 'video')::int`,
+        blocks: sql<number>`count(*) filter (where ${materials.kind} = 'block')::int`,
+        seconds: sql<number>`coalesce(sum(${materialVersions.durationSeconds}) filter (where ${materials.kind} = 'video'), 0)::float`,
+      })
+      .from(materials)
+      .innerJoin(topics, eq(topics.id, materials.topicId))
+      .innerJoin(materialVersions, and(eq(materialVersions.id, materials.currentVersionId), eq(materialVersions.status, "ready")))
+      .where(alive),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(questions)
+      .innerJoin(tests, eq(tests.id, questions.testId))
+      .leftJoin(materials, eq(materials.id, tests.materialId))
+      .leftJoin(topics, eq(topics.id, materials.topicId))
+      .where(and(isNull(questions.deletedAt), isNull(tests.deletedAt), alive)),
+    db
+      .select({ n: sql<number>`coalesce(sum(${materialVersions.sizeBytes}), 0)::float` })
+      .from(materialVersions)
+      .where(eq(materialVersions.status, "ready")),
+  ]);
+  return { seconds: m?.seconds ?? 0, videos: m?.videos ?? 0, blocks: m?.blocks ?? 0, questions: q?.n ?? 0, bytes: b?.n ?? 0 };
 }
 
 export interface AdminMaterialRow {
@@ -67,7 +108,9 @@ export interface AdminMaterialRow {
   isPublished: boolean;
   testId: string | null;
   ready: boolean;
-  detail: { durationSeconds: number | null; pageCount: number; questionCount: number };
+  /** Жүктеуі жарты жолда қалған. */
+  stalled: boolean;
+  detail: { durationSeconds: number | null; pageCount: number; questionCount: number; incomplete: number; sizeBytes: number };
 }
 
 export async function adminTopic(id: string) {
@@ -88,7 +131,13 @@ export async function adminTopic(id: string) {
       status: materialVersions.status,
       durationSeconds: materialVersions.durationSeconds,
       pageCount: materialVersions.pageCount,
+      sizeBytes: materialVersions.sizeBytes,
       questionCount: sql<number>`(select count(*)::int from ${questions} q where q.test_id = ${tests.id} and q.deleted_at is null)`,
+      incomplete: sql<number>`(select count(*)::int from ${questions} q where q.test_id = ${tests.id} and q.deleted_at is null and not q.is_complete)`,
+      stalled: sql<boolean>`exists (
+        select 1 from ${uploads} u join ${materialVersions} uv on uv.id = u.version_id
+        where uv.material_id = ${materials.id} and u.completed_at is null and uv.status = 'uploading' and u.created_at > now() - interval '6 days'
+      )`,
     })
     .from(materials)
     .leftJoin(tests, eq(tests.materialId, materials.id))
@@ -102,7 +151,14 @@ export async function adminTopic(id: string) {
     isPublished: r.isPublished,
     testId: r.testId,
     ready: r.kind === "test" ? r.questionCount > 0 : r.status === "ready",
-    detail: { durationSeconds: r.durationSeconds, pageCount: r.pageCount ?? 0, questionCount: r.questionCount ?? 0 },
+    stalled: r.stalled,
+    detail: {
+      durationSeconds: r.durationSeconds,
+      pageCount: r.pageCount ?? 0,
+      questionCount: r.questionCount ?? 0,
+      incomplete: r.incomplete ?? 0,
+      sizeBytes: r.sizeBytes ?? 0,
+    },
   }));
   return { topic, items };
 }

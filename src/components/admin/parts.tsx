@@ -92,6 +92,7 @@ export function ConfirmButton({
   title,
   body,
   confirm,
+  keep = "Бас тарту",
   onConfirm,
   disabled,
 }: {
@@ -101,6 +102,8 @@ export function ConfirmButton({
   title: string;
   body: string;
   confirm: string;
+  /** Ештеңе өзгертпейтін батырма. */
+  keep?: string;
   onConfirm: () => void;
   disabled?: boolean;
 }) {
@@ -115,7 +118,7 @@ export function ConfirmButton({
         <p>{body}</p>
         <div className="dialog-actions">
           <button type="button" className="btn" onClick={() => ref.current?.close()}>
-            Бас тарту
+            {keep}
           </button>
           <button
             type="button"

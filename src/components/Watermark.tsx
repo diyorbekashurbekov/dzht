@@ -29,6 +29,17 @@ export function Watermark({ email, kind, video, camera, column, onTamper, classN
     tamperRef.current = onTamper;
   });
 
+  // Белгісі бар беттен сырғу қозғалысынсыз шығамыз: Safari осы жерде бетті жауып тастайды.
+  // Қозғалыс функциясы болмаса, React бетті жай ғана ауыстырады.
+  useEffect(() => {
+    if (!("startViewTransition" in document)) return;
+    const doc = document as unknown as { startViewTransition?: unknown };
+    doc.startViewTransition = undefined;
+    return () => {
+      delete doc.startViewTransition;
+    };
+  }, []);
+
   const cx = camera?.x ?? -1;
   const cy = camera?.y ?? -1;
   const cw = camera?.w ?? 0;

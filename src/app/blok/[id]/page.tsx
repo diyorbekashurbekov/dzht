@@ -1,7 +1,6 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { NavBar } from "@/components/NavBar";
 import { Reader } from "@/components/Reader";
 import { requireCourse } from "@/lib/access";
 import { clampPosition, getMaterial, getSyllabus, materialHref } from "@/lib/course";
@@ -34,10 +33,7 @@ export default async function BlockPage({ params, searchParams }: Props) {
   if (!version) {
     return (
       <main className="page">
-        <Link className="backlink" href={`/taqyryp/${block.topicId}`}>
-          <ChevronLeft size={22} />
-          {block.topicTitle}
-        </Link>
+        <NavBar back={{ href: `/taqyryp/${block.topicId}`, label: block.topicTitle }} title={block.topicTitle} fixed />
         <p className="empty">Бұл блоктың файлы әлі жүктелмеген.</p>
       </main>
     );

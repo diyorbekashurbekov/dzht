@@ -1,60 +1,63 @@
 "use client";
 
-import { Upload } from "lucide-react";
+import { FileText, Film, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { formatBytes } from "@/lib/format";
-import { probeVideo, uploadFile, type UploadResult } from "@/lib/upload";
+import type { UploadResult } from "@/lib/upload";
+import { enqueue, onFinished, useUploads, type Job } from "@/lib/upload-queue";
+import { JobView } from "./UploadDock";
 
-interface Props {
-  purpose: "video" | "block" | "import";
-  targetId: string;
-  label: string;
-  hint?: string;
-  /** Тек батырма ретінде көрсету. */
-  compact?: boolean;
-  primary?: boolean;
-  onDone: (r: UploadResult) => void;
-}
-
-const ACCEPT = {
+export const ACCEPT: Record<Job["purpose"], string> = {
   video: "video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm",
   block: ".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   import: ".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 };
 
-export function Uploader({ purpose, targetId, label, hint, compact, primary, onDone }: Props) {
-  const input = useRef<HTMLInputElement>(null);
-  const abort = useRef<AbortController>(null);
-  const [file, setFile] = useState<File | null>(null);
-  const [share, setShare] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+/** Файлды басып таңдау немесе үстіне сүйреп әкелу. */
+export function useDrop(onFiles: (files: File[]) => void) {
   const [over, setOver] = useState(false);
+  return {
+    "data-over": over,
+    onDragOver: (e: React.DragEvent) => {
+      e.preventDefault();
+      setOver(true);
+    },
+    onDragLeave: () => setOver(false),
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault();
+      setOver(false);
+      onFiles([...e.dataTransfer.files]);
+    },
+  };
+}
 
+interface Props {
+  purpose: Job["purpose"];
+  targetId: string;
+  title: string;
+  /** Осы файлдың админдегі беті: жүктеу терезесінен осында оралады. */
+  href: string;
+  parent: string;
+  label: string;
+  facts?: string[];
+  /** Тек батырма ретінде көрсету. */
+  compact?: boolean;
+  onDone?: (r: UploadResult) => void;
+}
+
+export function Uploader({ purpose, targetId, title, href, parent, label, facts = [], compact, onDone }: Props) {
+  const input = useRef<HTMLInputElement>(null);
+  const job = useUploads().find((j) => j.targetId === targetId && j.purpose === purpose && j.state !== "done");
+
+  const done = useRef(onDone);
   useEffect(() => {
-    if (!file) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [file]);
+    done.current = onDone;
+  });
+  useEffect(() => onFinished((j, r) => j.targetId === targetId && done.current?.(r)), [targetId]);
 
-  async function start(f: File | undefined) {
-    if (!f || file) return;
-    setError(null);
-    setFile(f);
-    setShare(0);
-    const c = new AbortController();
-    abort.current = c;
-    try {
-      const durationSeconds = purpose === "video" ? await probeVideo(f) : null;
-      const r = await uploadFile({ file: f, purpose, targetId, durationSeconds, onProgress: setShare, signal: c.signal });
-      onDone(r);
-    } catch (e) {
-      if (!c.signal.aborted) setError(e instanceof Error ? e.message : "Файл жүктелмеді");
-    } finally {
-      setFile(null);
-      if (input.current) input.current.value = "";
-    }
-  }
+  const start = (file: File | undefined) => {
+    if (file) enqueue({ file, purpose, targetId, title, href, parent });
+  };
+  const drop = useDrop((files) => start(files[0]));
 
   const picker = (
     <input
@@ -65,70 +68,53 @@ export function Uploader({ purpose, targetId, label, hint, compact, primary, onD
       aria-hidden="true"
       accept={ACCEPT[purpose]}
       data-testid={`file-${purpose}`}
-      onChange={(e) => void start(e.target.files?.[0])}
+      onChange={(e) => {
+        start(e.target.files?.[0]);
+        e.target.value = "";
+      }}
     />
   );
 
-  if (file) {
-    const percent = Math.round(share * 100);
+  if (job) {
     return (
-      <div className="stack" role="status">
-        <p className="num">
-          {percent < 100 ? `Жүктелуде: ${percent}%` : purpose === "video" ? "Сақталуда…" : "Word файлы оқылуда…"}
-          <span className="muted"> {file.name}, {formatBytes(file.size)}</span>
-        </p>
-        <div className="progress">
-          <i style={{ width: `${percent}%` }} />
-        </div>
-        {percent < 100 && (
-          <button type="button" className="btn btn--small" onClick={() => abort.current?.abort()}>
-            Тоқтату
-          </button>
-        )}
-      </div>
+      <>
+        {picker}
+        <JobView job={job} size={compact ? "small" : "large"} />
+      </>
     );
   }
-
-  const button = (
-    <button type="button" className={`btn ${primary ? "btn--primary" : ""} ${compact ? "btn--small" : ""}`} onClick={() => input.current?.click()}>
-      <Upload size={19} />
-      {label}
-    </button>
-  );
-  const problem = error && (
-    <p className="note note--error" role="alert">
-      {error}
-    </p>
-  );
 
   if (compact) {
     return (
       <>
         {picker}
-        {button}
-        {problem}
+        <button type="button" className="btn btn--small" onClick={() => input.current?.click()}>
+          <Upload size={19} />
+          {label}
+        </button>
       </>
     );
   }
+
+  const Icon = purpose === "video" ? Film : FileText;
   return (
-    <div
-      className="drop"
-      data-over={over}
-      onDragOver={(e) => {
-        e.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setOver(false);
-        void start(e.dataTransfer.files[0]);
-      }}
-    >
+    <div className="drop" {...drop}>
       {picker}
-      {button}
-      {hint && <p className="hint">{hint}</p>}
-      {problem}
+      <span className="drop__icon" data-kind={purpose === "video" ? "video" : "block"} aria-hidden="true">
+        <Icon size={34} strokeWidth={1.7} />
+      </span>
+      <button type="button" className="btn btn--primary btn--large" onClick={() => input.current?.click()}>
+        <Upload size={20} />
+        {label}
+      </button>
+      <p className="drop__or">немесе файлды осы жерге сүйреп әкеліңіз</p>
+      {facts.length > 0 && (
+        <ul className="drop__facts">
+          {facts.map((f) => (
+            <li key={f}>{f}</li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

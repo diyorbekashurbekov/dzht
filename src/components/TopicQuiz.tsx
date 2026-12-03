@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft } from "lucide-react";
+import { X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -9,6 +9,7 @@ import type { AnswerResponse, Feedback, StudentPassage, StudentQuestion } from "
 import { api, ApiError } from "@/lib/client";
 import { FeedbackNote } from "./FeedbackNote";
 import { QuestionView } from "./QuestionView";
+import { BACK } from "./Screen";
 
 interface Props {
   attemptId: string;
@@ -72,20 +73,21 @@ export function TopicQuiz({ attemptId, title, backHref, selfHref, questions, pas
     <main className="quiz">
       <div>
         <div className="quiz__bar">
-          <Link className="backlink" href={backHref}>
-            <ChevronLeft size={22} />
-            {title}
+          <Link className="navbar__back" href={backHref} transitionTypes={BACK} aria-label={title}>
+            <X size={22} strokeWidth={2.2} />
           </Link>
-          <span className="muted num">
+          <div className="quiz__segs" aria-hidden="true">
+            {questions.map((x, i) => (
+              <i key={x.id} data-now={i === index} data-ok={done[x.id] ? done[x.id]!.feedback.isCorrect : undefined} data-part={done[x.id] && !done[x.id]!.feedback.isCorrect && done[x.id]!.feedback.points > 0 ? true : undefined} />
+            ))}
+          </div>
+          <span className="quiz__count num">
             {number} / {questions.length}
           </span>
         </div>
-        <div className="quiz__progress" aria-hidden="true">
-          <i style={{ width: `${(checkedCount / questions.length) * 100}%` }} />
-        </div>
       </div>
 
-      <div className="quiz__body">
+      <div className="quiz__body" key={q.id}>
         <QuestionView
           key={q.id}
           question={q}
@@ -104,11 +106,11 @@ export function TopicQuiz({ attemptId, title, backHref, selfHref, questions, pas
 
       <div className="quiz__foot">
         {result ? (
-          <button className="btn btn--primary" onClick={go}>
+          <button className="btn btn--primary btn--large" onClick={go}>
             {last || checkedCount === questions.length ? "Нәтижені көру" : "Келесі сұрақ"}
           </button>
         ) : (
-          <button className="btn btn--primary" onClick={check} disabled={!ready || busy}>
+          <button className="btn btn--primary btn--large" onClick={check} disabled={!ready || busy}>
             {busy ? "Тексерілуде…" : "Тексеру"}
           </button>
         )}

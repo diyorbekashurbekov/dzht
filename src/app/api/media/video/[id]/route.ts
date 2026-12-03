@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { materialVersions } from "@/lib/db/schema";
 import { env } from "@/lib/env";
 import { storage } from "@/lib/storage";
+import { videoTicketUrl } from "@/lib/video-gate";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -37,6 +38,10 @@ export const GET = route<{ id: string }>(async (req, { id }) => {
     }
   }
   if (!version) throw new HttpError(404, "Видео әлі жүктелмеген");
+
+  // Рұқсат жоғарыда тексерілді. Қақпа бапталса, 2 ГБ видео Vercel арқылы өтпейді.
+  const ticket = videoTicketUrl({ key: version.storageKey, size: version.sizeBytes, type: version.contentType || "video/mp4" });
+  if (ticket) return new Response(null, { status: 307, headers: { location: ticket, "cache-control": "private, no-store" } });
 
   const total = version.sizeBytes;
   const header = req.headers.get("range");

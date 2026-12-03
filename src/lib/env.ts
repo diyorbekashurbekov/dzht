@@ -43,6 +43,14 @@ export const env = {
       secretAccessKey: required("S3_SECRET_ACCESS_KEY"),
     };
   },
+  /** Видеоны Cloudflare-дан тікелей беретін қақпа (cloudflare/video-gate.js). Бапталмаса — null. */
+  get videoGate(): { url: string; secret: string } | null {
+    const url = process.env.VIDEO_GATE_URL?.trim().replace(/\/+$/, "");
+    if (!url) return null;
+    const secret = required("VIDEO_GATE_SECRET");
+    if (secret.length < 32) throw new Error("VIDEO_GATE_SECRET кемінде 32 таңба болуы керек.");
+    return { url, secret };
+  },
   /**
    * Компьютерде тексеруге арналған жалған Google. Тек localhost-та қосылады;
    * Vercel-де бұл айнымалы бар болса да ескерілмейді.

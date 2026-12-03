@@ -82,6 +82,9 @@ export function StudentsManager({ students, contactUrl }: { students: Row[]; con
           <div className="rows">
             {list.map((s) => (
               <div key={s.email} className="student-row">
+                <span className="student-row__face" aria-hidden="true">
+                  {(s.name || s.email).slice(0, 1)}
+                </span>
                 <div>
                   <p className="student-row__mail">{s.email}</p>
                   {(s.name || s.note) && <p className="small">{[s.name, s.note].filter(Boolean).join(", ")}</p>}

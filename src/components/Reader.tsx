@@ -143,10 +143,10 @@ export function Reader({ materialId, title, email, html, page, pageCount, track,
   const isLast = page >= pageCount;
 
   return (
-    <div className="reader" style={{ "--z": zoom } as React.CSSProperties}>
+    <div className="reader" style={{ "--z": zoom, "--read": page / pageCount } as React.CSSProperties}>
       <header className="reader__bar">
         <Link className="backlink" href={backHref}>
-          <ChevronLeft size={22} />
+          <ChevronLeft size={22} strokeWidth={2.2} />
           <span className="num">{video ? (videoTime > 0 ? `Видеоға оралу · ${formatTime(videoTime)}` : "Видеоға оралу") : "Тақырыпқа оралу"}</span>
         </Link>
         <div className="zoomer" role="group" aria-label="Мәтін көлемі">

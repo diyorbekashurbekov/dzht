@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, LayoutGrid } from "lucide-react";
+import { ChevronLeft, LayoutGrid, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -8,6 +8,7 @@ import { isAnswered } from "@/lib/assess/grade";
 import type { AnswerResponse, StudentPassage, StudentQuestion } from "@/lib/assess/types";
 import { api, ApiError, store } from "@/lib/client";
 import { QuestionView } from "./QuestionView";
+import { BACK } from "./Screen";
 
 interface Saved {
   response: AnswerResponse;
@@ -154,16 +155,15 @@ export function MockExam({ attemptId, title, questions, passages, answers: initi
       <div>
         <div className="quiz__bar">
           {view === "review" ? (
-            <button className="backlink" onClick={() => setView("question")}>
-              <ChevronLeft size={22} />
-              Сұраққа оралу
+            <button className="navbar__back" onClick={() => setView("question")} aria-label="Сұраққа оралу">
+              <ChevronLeft size={25} strokeWidth={2.2} />
             </button>
           ) : (
-            <Link className="backlink" href="/nusqalar">
-              <ChevronLeft size={22} />
-              {title}
+            <Link className="navbar__back" href="/nusqalar" transitionTypes={BACK} aria-label="ДЖТ нұсқалары">
+              <X size={22} strokeWidth={2.2} />
             </Link>
           )}
+          <span className="quiz__title">{title}</span>
           <span className="save-state" data-bad={state === "offline"} role="status">
             {state === "saved" ? "Сақталды" : state === "saving" ? "Сақталуда…" : "Интернет жоқ, жауап құрылғыда тұр"}
           </span>
@@ -173,10 +173,10 @@ export function MockExam({ attemptId, title, questions, passages, answers: initi
         </div>
       </div>
 
-      <div className="quiz__body">
+      <div className="quiz__body" key={view === "question" ? q.id : "review"}>
         {view === "question" ? (
           <>
-            <p className="muted num" style={{ marginBottom: 10 }}>
+            <p className="quiz__no num">
               {index + 1}-сұрақ, барлығы {questions.length}
             </p>
             <QuestionView
@@ -190,7 +190,7 @@ export function MockExam({ attemptId, title, questions, passages, answers: initi
         ) : (
           <>
             <h1>Тапсырар алдында тексеріңіз</h1>
-            <p className="muted" style={{ margin: "10px 0 24px" }}>
+            <p className="muted" style={{ margin: "8px 0 22px" }}>
               {empty === 0 ? "Барлық сұраққа жауап берілді." : `${empty} сұрақ жауапсыз қалды. Нөмірін басып, сұраққа оралыңыз.`}
             </p>
             <div className="grid-nums">
@@ -218,18 +218,18 @@ export function MockExam({ attemptId, title, questions, passages, answers: initi
       <div className="quiz__foot">
         {view === "question" ? (
           <>
-            <button className="btn btn--quiet" onClick={() => open(index - 1)} disabled={index === 0} aria-label="Алдыңғы сұрақ">
+            <button className="btn btn--round" onClick={() => open(index - 1)} disabled={index === 0} aria-label="Алдыңғы сұрақ">
               <ChevronLeft size={24} />
             </button>
-            <button className="btn btn--quiet" onClick={() => setView("review")} aria-label="Барлық сұрақ">
+            <button className="btn btn--round" onClick={() => setView("review")} aria-label="Барлық сұрақ">
               <LayoutGrid size={22} />
             </button>
-            <button className="btn btn--primary" onClick={() => (last ? setView("review") : open(index + 1))}>
+            <button className="btn btn--primary btn--large" onClick={() => (last ? setView("review") : open(index + 1))}>
               {last ? "Жауаптарды тексеру" : "Келесі сұрақ"}
             </button>
           </>
         ) : (
-          <button className="btn btn--primary" onClick={() => setConfirming(true)} disabled={busy}>
+          <button className="btn btn--primary btn--large" onClick={() => setConfirming(true)} disabled={busy}>
             {busy ? "Тапсырылуда…" : "Жұмысты тапсыру"}
           </button>
         )}

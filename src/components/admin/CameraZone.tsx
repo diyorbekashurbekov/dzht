@@ -17,7 +17,20 @@ const PRESETS: { label: string; zone: Zone | null }[] = [
 const same = (a: Zone | null, b: Zone | null) => a?.x === b?.x && a?.y === b?.y && a?.w === b?.w && a?.h === b?.h;
 
 /** Мұғалім камерасының кадрдағы орнын белгілеу: су белгісі оны айналып өтеді. */
-export function CameraZone({ materialId, versionId, initial, email }: { materialId: string; versionId: string; initial: Zone | null; email: string }) {
+export function CameraZone({
+  materialId,
+  versionId,
+  initial,
+  email,
+  children,
+}: {
+  materialId: string;
+  versionId: string;
+  initial: Zone | null;
+  email: string;
+  /** Видеоның жанында тұратын мәлімет пен батырмалар. */
+  children?: React.ReactNode;
+}) {
   const { run } = useAct();
   const box = useRef<HTMLDivElement>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
@@ -38,18 +51,7 @@ export function CameraZone({ materialId, versionId, initial, email }: { material
   }
 
   return (
-    <div className="section" style={{ maxWidth: 640 }}>
-      <h2>Камераңыз кадрдың қай жерінде?</h2>
-      <p className="muted" style={{ marginBottom: 14 }}>
-        Оқушының Gmail белгісі ({email} сияқты) осы аймақ пен субтитрді жаппайды. Дайын орынды таңдаңыз немесе видео үстінен төртбұрыш сызыңыз.
-      </p>
-      <div className="flags" style={{ marginBottom: 14 }}>
-        {PRESETS.map((p) => (
-          <button key={p.label} type="button" className={`btn btn--small ${same(p.zone, zone) ? "btn--primary" : ""}`} aria-pressed={same(p.zone, zone)} onClick={() => save(p.zone)}>
-            {p.label}
-          </button>
-        ))}
-      </div>
+    <div className="matgrid">
       <div
         ref={box}
         className="camera-edit"
@@ -77,6 +79,22 @@ export function CameraZone({ materialId, versionId, initial, email }: { material
             style={{ left: `${zone.x * 100}%`, top: `${zone.y * 100}%`, width: `${zone.w * 100}%`, height: `${zone.h * 100}%` }}
           />
         )}
+      </div>
+      <div className="matgrid__side">
+        {children}
+        <div className="panel">
+          <h2>Камераңыз кадрдың қай жерінде?</h2>
+          <p className="muted">
+            Оқушының Gmail белгісі ({email} сияқты) осы жерді және субтитрді жаппайды. Дайын орынды таңдаңыз немесе видеоның үстінен төртбұрыш сызыңыз.
+          </p>
+          <div className="flags">
+            {PRESETS.map((p) => (
+              <button key={p.label} type="button" className={`btn btn--small ${same(p.zone, zone) ? "btn--primary" : ""}`} aria-pressed={same(p.zone, zone)} onClick={() => save(p.zone)}>
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );

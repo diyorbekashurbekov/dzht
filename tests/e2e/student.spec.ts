@@ -115,15 +115,19 @@ async function expectAt(page: Page, t: number) {
   } else await expect.poll(async () => Math.abs((await videoTime(page)) - t)).toBeLessThan(1);
 }
 
-/** Бірнеше ауысуды бақылап, белгінің шынымен қозғалатынын да тексереміз. */
+/** Белгі `moves` рет жылжығанша қарап тұрады: әр жаңа орны да бос, көрінетін болуы керек. */
 async function watchMark(page: Page, moves: number) {
-  const seen = new Set<string>();
-  for (let i = 0; i < moves; i++) {
+  const first = await checkVideoMark(page);
+  let last = `${Math.round(first.x)},${Math.round(first.y)}`;
+  let moved = 0;
+  for (const end = Date.now() + moves * 12_000; moved < moves && Date.now() < end; ) {
+    await page.waitForTimeout(400);
     const m = await checkVideoMark(page);
-    seen.add(`${Math.round(m.x)},${Math.round(m.y)}`);
-    await page.waitForTimeout(7300);
+    const spot = `${Math.round(m.x)},${Math.round(m.y)}`;
+    if (spot !== last) moved++;
+    last = spot;
   }
-  if (moves > 1) expect(seen.size).toBeGreaterThan(1);
+  expect(moved).toBe(moves);
 }
 
 test("негізгі жол: кіру → жабық курс → ашу → видео → блок → тест → нәтиже", async ({ page, browser }, info) => {
@@ -132,8 +136,9 @@ test("негізгі жол: кіру → жабық курс → ашу → в�
   const email = `oqushy${tag}@gmail.com`;
   const errors: string[] = [];
   page.on("pageerror", (e) => {
-    // WebKit бет ауысқанда үзілген алдын ала жүктеуді де қате деп жазады
-    if (!/due to access control checks/.test(e.message)) errors.push(e.message);
+    // WebKit бет ауысқанда үзілген алдын ала жүктеуді де қате деп жазады.
+    // Бет ауысып жатқанда экран бұрылса, браузер тек қозғалысты тоқтатады, бет дұрыс ашылады.
+    if (!/due to access control checks|^Transition was (aborted|skipped)/.test(e.message)) errors.push(e.message);
   });
 
   await test.step("кірмеген адам", async () => {
@@ -203,7 +208,7 @@ test("негізгі жол: кіру → жабық курс → ашу → в�
     await page.getByRole("button", { name: "Ойнату" }).click();
     await expect.poll(() => videoTime(page), { timeout: 20_000 }).toBeGreaterThan(1.5);
     await shot(page, "05-video");
-    await watchMark(page, 3);
+    await watchMark(page, 2);
 
     const slider = page.getByRole("slider", { name: "Видео уақыты" });
     await page.locator(".player").hover({ position: { x: 30, y: 60 } });
@@ -232,7 +237,7 @@ test("негізгі жол: кіру → жабық курс → ашу → в�
       expect(await page.evaluate(() => document.fullscreenElement?.querySelector("[data-wm=video]") !== null)).toBe(true);
     }
     await shot(page, "06-toly-ekran");
-    await watchMark(page, 2);
+    await watchMark(page, 1);
     await page.getByRole("button", { name: "Толық экраннан шығу" }).click();
     await expect(page.locator(".player")).toHaveAttribute("data-full", "false");
     await page.waitForTimeout(500);

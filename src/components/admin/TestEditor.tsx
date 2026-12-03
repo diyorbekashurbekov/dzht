@@ -218,7 +218,7 @@ export function TestEditor({ test, isPublished, materialId, back, previewHref, l
           </div>
         </section>
       ) : (
-        <div className="add-row">
+        <div className={total === 0 ? "add-row add-row--start" : "add-row"}>
           <button type="button" className={`btn ${total === 0 ? "btn--primary" : ""}`} onClick={() => add({ kind: "question", question: blankQuestion() })}>
             Сұрақ қосу
           </button>
@@ -232,7 +232,10 @@ export function TestEditor({ test, isPublished, materialId, back, previewHref, l
           <Uploader
             purpose="import"
             targetId={test.id}
-            label="Word-тан импорттау"
+            title={title}
+            href={`/admin/test/${test.id}`}
+            parent={back.href}
+            label="Word-тан жүктеу"
             compact
             onDone={(r) => {
               if (r.kind === "import") setImported(r.items);
@@ -240,11 +243,38 @@ export function TestEditor({ test, isPublished, materialId, back, previewHref, l
           />
         </div>
       )}
-      {total === 0 && !imported && (
-        <p className="hint">
-          Word файлында сұрақ «1. …», жауап «A) …» түрінде тұрсын. Дұрыс жауапты «Жауабы: B» деп жазуға, жасыл түспен белгілеуге немесе алдына * қоюға болады.
-        </p>
-      )}
+      {total === 0 && !imported && <WordSample />}
     </>
+  );
+}
+
+/** Бос тестте: Word файлы қандай болуы керегін сипаттамай, көрсетеміз. */
+function WordSample() {
+  return (
+    <section className="sample">
+      <div>
+        <h2>Word файлы осындай болсын</h2>
+        <p className="muted">Сұрақтарды осылай жазып, «Word-тан жүктеу» батырмасын басасыз. Қосар алдында бәрін қарап, түзете аласыз.</p>
+        <ul className="sample__rules">
+          <li>
+            Дұрыс жауапты үш жолмен көрсетуге болады: <b>Жауабы: B</b> деп жазу, алдына <b>*</b> қою не <b>жасыл түспен</b> белгілеу.
+          </li>
+          <li>Белгілеуді ұмытсаңыз да болады: жүктелген соң дұрыс жауапты басып қоясыз.</li>
+          <li>Бірнеше сұраққа ортақ мәтін болса, алдына <b>Мәтін:</b> деп жазыңыз.</li>
+        </ul>
+      </div>
+      <div className="sample__page" aria-hidden="true">
+        <p>1. Розетта тасын кім оқыды?</p>
+        <p>A) Картер</p>
+        <p>B) Шампольон</p>
+        <p>C) Геродот</p>
+        <p>D) Шлиман</p>
+        <p>Жауабы: B</p>
+        <p>2. Ніл өзені қай теңізге құяды?</p>
+        <p>A) Қызыл теңіз</p>
+        <p className="is-right">B) Жерорта теңізі</p>
+        <p>C) Қара теңіз</p>
+      </div>
+    </section>
   );
 }

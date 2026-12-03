@@ -1,11 +1,11 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import type { RangeResult, Storage } from "./index";
+import { PART_SIZE, type RangeResult, type Storage } from "./index";
 import { webStream } from "./stream";
 
 /** Тек өз компьютерде тексеруге арналған қойма. Vercel-де қосылмайды (env.ts қараңыз). */
@@ -47,9 +47,12 @@ export class LocalStorage implements Storage {
     await rm(this.file(key), { force: true });
   }
 
+  // Бөліктер бірден бір файлға, өз орнына жазылады: 2 ГБ видеоны соңында қайта көшірудің керегі жоқ.
   async startMultipart() {
     const id = randomUUID();
-    await mkdir(this.partsDir(id), { recursive: true });
+    const dir = this.partsDir(id);
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, "data"), "");
     return id;
   }
 
@@ -58,22 +61,25 @@ export class LocalStorage implements Storage {
   }
 
   async writePart(multipartId: string, partNumber: number, body: ReadableStream<Uint8Array>) {
-    const f = path.join(this.partsDir(multipartId), String(partNumber).padStart(6, "0"));
-    await pipeline(Readable.fromWeb(body as never), createWriteStream(f));
+    const dir = this.partsDir(multipartId);
+    const out = createWriteStream(path.join(dir, "data"), { flags: "r+", start: (partNumber - 1) * PART_SIZE });
+    await pipeline(Readable.fromWeb(body as never), out);
+    await writeFile(path.join(dir, `${partNumber}.ok`), String(out.bytesWritten));
+  }
+
+  async listParts(_key: string, multipartId: string) {
+    const dir = this.partsDir(multipartId);
+    const names = await readdir(dir).catch(() => null);
+    if (!names) return null;
+    const done = names.filter((n) => n.endsWith(".ok"));
+    return Promise.all(done.map(async (n) => ({ n: parseInt(n, 10), size: Number(await readFile(path.join(dir, n), "utf8")) })));
   }
 
   async finishMultipart(key: string, multipartId: string) {
     const dir = this.partsDir(multipartId);
     const target = this.file(key);
     await mkdir(path.dirname(target), { recursive: true });
-    const out = createWriteStream(target);
-    for (const name of (await readdir(dir)).sort()) {
-      await pipeline(createReadStream(path.join(dir, name)), out, { end: false });
-    }
-    await new Promise<void>((resolve, reject) => {
-      out.on("error", reject);
-      out.end(() => resolve());
-    });
+    await rename(path.join(dir, "data"), target);
     await rm(dir, { recursive: true, force: true });
   }
 

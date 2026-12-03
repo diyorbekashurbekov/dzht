@@ -85,18 +85,32 @@ export class S3Storage implements Storage {
     );
   }
 
-  async finishMultipart(key: string, multipartId: string) {
-    // Бөліктер тізімін браузерден емес, қойманың өзінен аламыз.
-    const parts: { ETag: string; PartNumber: number }[] = [];
+  private async parts(key: string, multipartId: string) {
+    const parts: { ETag: string; PartNumber: number; Size: number }[] = [];
     let marker: string | undefined;
     do {
       const r = await this.client.send(
         new ListPartsCommand({ Bucket: this.bucket, Key: key, UploadId: multipartId, PartNumberMarker: marker }),
       );
-      for (const p of r.Parts ?? []) parts.push({ ETag: p.ETag!, PartNumber: p.PartNumber! });
+      for (const p of r.Parts ?? []) parts.push({ ETag: p.ETag!, PartNumber: p.PartNumber!, Size: p.Size ?? 0 });
       marker = r.IsTruncated ? r.NextPartNumberMarker : undefined;
     } while (marker);
-    parts.sort((a, b) => a.PartNumber - b.PartNumber);
+    return parts.sort((a, b) => a.PartNumber - b.PartNumber);
+  }
+
+  async listParts(key: string, multipartId: string) {
+    try {
+      return (await this.parts(key, multipartId)).map((p) => ({ n: p.PartNumber, size: p.Size }));
+    } catch (e) {
+      // Қойма аяқталмаған жүктеуді бір аптадан кейін өзі өшіреді.
+      if ((e as { name?: string }).name === "NoSuchUpload") return null;
+      throw e;
+    }
+  }
+
+  async finishMultipart(key: string, multipartId: string) {
+    // Бөліктер тізімін браузерден емес, қойманың өзінен аламыз.
+    const parts = (await this.parts(key, multipartId)).map(({ ETag, PartNumber }) => ({ ETag, PartNumber }));
     await this.client.send(
       new CompleteMultipartUploadCommand({
         Bucket: this.bucket,

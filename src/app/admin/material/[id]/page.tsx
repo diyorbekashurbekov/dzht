@@ -2,6 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
 import { MaterialEditor, type VersionInfo } from "@/components/admin/MaterialEditor";
 import { requireAdmin } from "@/lib/access";
+import { stalledUpload } from "@/lib/admin/uploads";
 import { adminMaterial } from "@/lib/admin/queries";
 import { db } from "@/lib/db";
 import { documentPages, tests, type materialVersions } from "@/lib/db/schema";
@@ -55,6 +56,7 @@ export default async function AdminMaterialPage({ params }: { params: Promise<{ 
       current={await info(current, isBlock)}
       pending={await info(pending, isBlock)}
       failed={failed}
+      stalled={await stalledUpload(material.id)}
     />
   );
 }
