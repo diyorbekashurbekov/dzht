@@ -45,8 +45,9 @@ export async function attach(v, src, renew) {
   });
   h.on(Hls.Events.ERROR, async (_, d) => {
     if (d.type !== Hls.ErrorTypes.NETWORK_ERROR || ![401, 403].includes(d.response?.code)) return;
-    const t = v.currentTime, go = !v.paused, u = await fresh();
+    const go = !v.paused, u = await fresh();
     if (!u) return;
+    const t = v.currentTime; // жаңа сілтеме келген сәттегі орын (оқушы осы арада алға жылжытуы мүмкін)
     h.config.startPosition = t; h.loadSource(u); h.startLoad(t);
     if (go) v.play().catch(() => {});
   });
