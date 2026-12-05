@@ -192,3 +192,8 @@ body.lobby #home{background:#F2F2F5}
 @media (max-width:480px){.eras img{width:68px;height:46px}.eras button{gap:10px}.en strong{font-size:16px}.chip.shut{font-size:0;gap:0}.chip.shut .ic{width:20px;height:20px}}
 .eras .erow{width:100%;min-height:72px;padding:8px 0;display:flex;align-items:center;gap:14px;text-align:left}.eras .erow:hover .go{transform:translateX(3px)}
 @media (max-width:480px){.eras .erow{gap:10px}}
+/* Кіру терезесі: Google + пошта коды */
+.sheet .white.line{width:100%;margin-top:18px;border:1px solid var(--line)}
+.sheet .or{display:flex;align-items:center;gap:12px;margin:22px 0 4px;color:var(--mute);font-size:14px}.sheet .or::before,.sheet .or::after{content:"";flex:1;height:1px;background:var(--line)}
+.mailin label{display:block;margin-top:12px;font-weight:600;font-size:15px}.mailin input{width:100%;min-height:52px;margin-top:8px;padding:0 16px;border:1px solid #86868B;border-radius:14px;font:inherit;font-size:17px;background:#fff;color:var(--ink)}
+.mailin #code{letter-spacing:.3em;font-size:22px;text-align:center}.mailin .gold{margin-top:12px}

@@ -209,9 +209,47 @@ let before = null;
 function sheet(html) { before = document.activeElement; el.sheet.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`; el.sheet.hidden = false; el.sheet.querySelector('button,a')?.focus({ preventScroll: true }); }
 function closeSheet() { el.sheet.hidden = true; el.sheet.innerHTML = ''; before?.focus?.({ preventScroll: true }); }
 let toastTimer;
+// Поштамен кіру: 1) пошта → код жіберу, 2) код → кіру
+const mail = { to: '', at: 0 };
+const mailErr = (e) => /rate|seconds|too many/i.test(e?.message || '') ? 'Көп сұрау болды. Бір минуттан кейін қайта көр.' : /invalid|expired|token/i.test(e?.message || '') ? 'Код қате немесе ескірген. Қайта тексер.' : 'Болмады. Интернетті тексеріп, қайта көр.';
+function codeStep() {
+  sheet(`<h2>Поштаңды тексер</h2><p><b>${esc(mail.to)}</b> поштасына код жібердік. Хат келмесе, «Спам» бумасын қара.</p>
+    <form id="codein" class="mailin" novalidate><label for="code">Хаттағы код</label><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="••••••"><button class="gold">Кіру</button></form>
+    <button class="link" data-act="resend">Кодты қайта жіберу</button><button class="link" data-act="signin">Басқа поштамен кіру</button>`);
+  el.sheet.querySelector('#code').focus();
+}
+document.addEventListener('submit', async (e) => {
+  const f = e.target; if (f.id !== 'mailin' && f.id !== 'codein') return;
+  e.preventDefault(); const btn = f.querySelector('button');
+  if (f.id === 'mailin') {
+    const to = f.querySelector('#em').value.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return toast('Поштаны толық жаз: мысалы, aidana@icloud.com');
+    if (to === mail.to && Date.now() - mail.at < 60000) return codeStep();
+    btn.disabled = true;
+    try { await store.sendCode(to); mail.to = to; mail.at = Date.now(); codeStep(); } catch (err) { console.error(err); toast(mailErr(err)); btn.disabled = false; }
+    return;
+  }
+  const code = f.querySelector('#code').value.replace(/\D/g, '');
+  if (code.length < 6) return toast('Хаттағы кодты толық жаз.');
+  btn.disabled = true;
+  try { await store.verifyCode(mail.to, code); closeSheet(); toast('Кірдің!'); } catch (err) { console.error(err); toast(mailErr(err)); btn.disabled = false; }
+});
 function toast(text) { el.toast.textContent = text; el.toast.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.toast.hidden = true; }, 3200); }
 const act = {
-  async signin(b) { b.disabled = true; try { if (await store.signIn()) await refresh(); } catch { toast('Кіру аяқталмады. Қайта басып көр.'); } b.disabled = false; },
+  // Кіру: Google немесе кез келген пошта (кодпен). Үлгі режимінде бірден кіреді.
+  async signin(b) {
+    if (isDemo) { b.disabled = true; try { if (await store.signIn()) await refresh(); } catch { toast('Кіру аяқталмады. Қайта басып көр.'); } b.disabled = false; return; }
+    sheet(`<h2>Кіру</h2><p>Курсқа өз аккаунтыңмен кір.</p>${inApp() ? `<p>Google бұл терезеден кіргізбейді. Поштамен кір немесе сайтты браузерде аш.</p><button class="link" data-act="browser">Браузерде ашу</button>` : `<button class="white line" data-act="google">${GOOGLE}<span>Google арқылы кіру</span></button>`}
+      <div class="or"><span>немесе пошта арқылы</span></div>
+      <form id="mailin" class="mailin" novalidate><label for="em">iCloud, Mail.ru, Yandex немесе басқа пошта</label><input id="em" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="example@icloud.com" value="${esc(mail.to)}"><button class="gold">Кодты алу</button></form>
+      <button class="link" data-act="close">Жабу</button>`);
+  },
+  async google(b) { b.disabled = true; try { await store.signIn(); } catch { toast('Кіру аяқталмады. Қайта басып көр.'); b.disabled = false; } },
+  async resend(b) {
+    const wait = Math.ceil((mail.at + 60000 - Date.now()) / 1000);
+    if (wait > 0) return toast(`Жаңа кодты ${wait} секундтан кейін сұрай аласың.`);
+    b.disabled = true; try { await store.sendCode(mail.to); mail.at = Date.now(); toast('Жаңа код жіберілді.'); } catch (e) { toast(mailErr(e)); } b.disabled = false;
+  },
   write() {
     const text = `Сәлеметсіз бе! Мен тарих курсына жазылғым келеді. Менің поштам: ${data.user.email}`;
     sheet(`<h2>Хабар дайын тұр</h2><div class="msg">${esc(text)}</div><p>Ештеңе терудің керегі жоқ, тек жібер.</p><a class="gold" data-act="sent" target="_blank" rel="noopener" href="https://wa.me/${esc(config.teacherPhone)}?text=${encodeURIComponent(text)}">WhatsApp-та жіберу</a><button class="link" data-act="close">Артқа</button>`);

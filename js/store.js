@@ -63,6 +63,15 @@ const real = {
     return false; // Google беті ашылады
   },
   async signOut() { await this.sb.auth.signOut(); },
+  // Google-сыз кіру: поштаға 6 санды код келеді (iCloud, Mail.ru, Yandex т.б.)
+  async sendCode(email) {
+    const { error } = await this.sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+    if (error) throw error;
+  },
+  async verifyCode(email, token) {
+    const { error } = await this.sb.auth.verifyOtp({ email, token, type: 'email' });
+    if (error) throw error;
+  },
 };
 
 export const store = isDemo ? demo : real;
