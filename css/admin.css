@@ -26,3 +26,9 @@ video{width:100%;max-height:330px;border-radius:12px;background:#000;margin-top:
 .vis{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0;font-weight:600;cursor:pointer}.vis input{width:22px;height:22px;accent-color:#1D1D1F}.vis small{flex-basis:100%;font-weight:400;color:#6E6E73}
 .note{padding:10px 14px;border-radius:12px;background:#FFF6E0;color:#6B4E00}
 aside[hidden]{display:none}
+.modes{flex-wrap:wrap}.modes button{flex:1 1 30%;padding:0 8px;font-size:15px}
+.grant{display:flex;gap:10px;margin-top:12px}.grant input{flex:1}.gold.sm{min-height:44px;padding:0 16px;font-size:15px}
+.card .sub{font-size:19px;margin-top:22px}#who{margin-bottom:4px}
+.people{list-style:none;margin:10px 0 0;padding:0}.who{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #E5E5EA}
+.who>div{flex:1;min-width:0}.who b,.who span,.who small{display:block;overflow-wrap:anywhere}.who span{color:#1D1D1F}.who small{color:#6E6E73;margin-top:2px}
+@media(max-width:560px){.grant{flex-direction:column}.who{flex-wrap:wrap}}

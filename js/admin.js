@@ -32,6 +32,8 @@ async function pick(n) {
 async function swap(m) {
   mode = m; cur = null; loading++;
   document.querySelectorAll('[data-mode]').forEach((b) => b.toggleAttribute('aria-current', b.dataset.mode === m));
+  for (const id of ['#find', '#add', '#list']) $(id).hidden = m === 'students';
+  if (m === 'students') return people();
   $('#add').textContent = m === 'variants' ? '+ Жаңа нұсқа' : '+ Жаңа тақырып'; $('#find').value = '';
   await marks(); const first = (m === 'variants' ? variants : topics)[0];
   if (first) await pick(first.number); else { list(); $('#main').innerHTML = '<h2>ДЖТ нұсқалары</h2><p>Әзірге нұсқа жоқ. Сол жақтан «+ Жаңа нұсқа» бас.</p>'; }
@@ -160,6 +162,59 @@ document.addEventListener('click', async (e) => {
   if (a === 'more') { test.questions.splice(test.questions.findLastIndex((x) => x.group === q.group) + 1, 0, blank('std', q.group)); qs(); return save(); }
   if (['std', 'match', 'group'].includes(a)) { let g; if (a === 'group') { g = uid(); test.groups[g] = ''; } test.questions.push(blank(a === 'match' ? 'match' : 'std', g)); qs(); await save(); const last = $('#qs').lastElementChild; last.scrollIntoView({ block: 'center' }); last.querySelector('textarea').focus(); }
 });
+// ---------- Оқушылар: курсты Gmail бойынша ашу/жабу ----------
+// students — Google арқылы сайтқа кіргендер (өзі жазылады), course_access — курсы ашық поштар.
+let folk = { all: [], q: '' };
+const MON = ['қаңтар', 'ақпан', 'наурыз', 'сәуір', 'мамыр', 'маусым', 'шілде', 'тамыз', 'қыркүйек', 'қазан', 'қараша', 'желтоқсан'];
+const day = (d) => { const x = new Date(d); return `${x.getDate()} ${MON[x.getMonth()]} ${x.getFullYear()}`; };
+const okMail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+async function people() {
+  $('#main').innerHTML = '<p>Жүктеліп жатыр…</p>';
+  try {
+    const [st, ac] = await Promise.all([store.sb.from('students').select('email,name,first_seen'), store.sb.from('course_access').select('email,opened_at')]);
+    if (st.error) throw st.error; if (ac.error) throw ac.error;
+    const me = (await store.sb.auth.getUser()).data.user?.email?.toLowerCase(), map = new Map();
+    for (const r of st.data) if (r.email && r.email !== me) map.set(r.email, { email: r.email, name: r.name, seen: r.first_seen });
+    for (const r of ac.data) map.set(r.email, { ...(map.get(r.email) || { email: r.email }), opened: r.opened_at });
+    folk.all = [...map.values()];
+  } catch (e) { console.error(e); $('#main').innerHTML = '<h2>Оқушылар</h2><p>Тізім ашылмады. Бетті жаңартып көр.</p>'; return; }
+  if (mode === 'students') drawPeople();
+}
+function row(p) {
+  const who = p.name ? `<b>${esc(p.name)}</b><span>${esc(p.email)}</span>` : `<b>${esc(p.email)}</b>`;
+  const when = p.opened ? `Курс ашылды: ${day(p.opened)}${p.seen ? '' : ' · сайтқа әлі кірмеген'}` : `Сайтқа кірді: ${day(p.seen)}`;
+  return `<li class="who"><div>${who}<small>${when}</small></div>${p.opened ? `<button class="text red" data-s="close" data-e="${esc(p.email)}">Курсты жабу</button>` : `<button class="gold sm" data-s="open" data-e="${esc(p.email)}">Курсты ашу</button>`}</li>`;
+}
+function drawPeople() {
+  const q = folk.q.trim().toLowerCase(), hit = (p) => !q || p.email.includes(q) || (p.name || '').toLowerCase().includes(q);
+  const on = folk.all.filter((p) => p.opened && hit(p)).sort((a, b) => b.opened.localeCompare(a.opened));
+  const off = folk.all.filter((p) => !p.opened && hit(p)).sort((a, b) => b.seen.localeCompare(a.seen));
+  const keep = document.activeElement?.id;
+  $('#main').innerHTML = `<div class="bar"><h2>Оқушылар</h2></div>
+  <section class="card"><h2>Курсты ашу</h2><p>Оқушы төлегеннен кейін оның Gmail поштасын жаз. Ол сайтқа сол поштамен Google арқылы кіргенде, курс толық ашық тұрады.</p>
+  <form id="grant" class="grant"><input id="mail" type="email" inputmode="email" autocomplete="off" placeholder="оқушы@gmail.com" aria-label="Оқушының Gmail поштасы"><button class="gold">Курсты ашу</button></form></section>
+  <section class="card"><input id="who" type="search" value="${esc(folk.q)}" placeholder="Аты немесе поштасы бойынша іздеу" aria-label="Оқушы іздеу">
+  <h2 class="sub">Курсы ашық — ${on.length}</h2>${on.length ? `<ul class="people">${on.map(row).join('')}</ul>` : `<p>${q ? 'Табылмады.' : 'Әзірге ешкімге ашылмаған.'}</p>`}
+  <h2 class="sub">Сайтқа кірген, курсы ашылмаған — ${off.length}</h2><p>Тегін сабақты көріп жүргендер. Төлесе, «Курсты ашу» бас.</p>${off.length ? `<ul class="people">${off.map(row).join('')}</ul>` : `<p>${q ? 'Табылмады.' : 'Әзірге жоқ.'}</p>`}</section>`;
+  if (keep === 'who') { const w = $('#who'); w.focus(); w.setSelectionRange(w.value.length, w.value.length); }
+}
+async function grant(email) {
+  const e = email.trim().toLowerCase();
+  if (!okMail(e)) return toast('Поштаны дұрыс жаз: мысалы, aidana@gmail.com');
+  const { error } = await store.sb.from('course_access').upsert({ email: e }, { onConflict: 'email', ignoreDuplicates: true });
+  if (error) return fail(error);
+  toast(`${e} — курс ашылды.`); await people();
+}
+async function revoke(email) {
+  if (!confirm(`${email} үшін курс жабылады. Оқушы тек тегін сабақты көре алады. Жалғастырайық па?`)) return;
+  const { error } = await store.sb.from('course_access').delete().eq('email', email);
+  if (error) return fail(error);
+  toast('Курс жабылды.'); await people();
+}
+document.addEventListener('submit', (e) => { if (e.target.id !== 'grant') return; e.preventDefault(); grant($('#mail').value); });
+document.addEventListener('input', (e) => { if (e.target.id === 'who') { folk.q = e.target.value; drawPeople(); } });
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (!b) return; if (b.dataset.s === 'open') grant(b.dataset.e); else revoke(b.dataset.e); });
+
 // Ашылу: үлгі режимінде бірден; нақты режимде тек мұғалімнің Google аккаунтымен
 async function boot() {
   if (isDemo) { topics = await mergeTopics(sampleTopics); await marks(); await pick(1); navigator.storage?.persist?.(); return; }
@@ -168,6 +223,7 @@ async function boot() {
   if (!d.user) { $('#main').innerHTML = '<div><h2>Мұғалім бөлмесі</h2><p>Мұғалімнің Google аккаунтымен кір.</p><button class="gold" data-a="signin">Google арқылы кіру</button></div>'; document.querySelector('aside').hidden = true; return; }
   const { data: ok } = await store.sb.rpc('am_admin');
   if (!ok) { $('#main').innerHTML = `<div><h2>Бұл бет тек мұғалімге ашық</h2><p>Сен ${esc(d.user.email)} поштасымен кірдің.</p><button class="ghost" data-a="signout">Басқа аккаунтпен кіру</button></div>`; document.querySelector('aside').hidden = true; return; }
+  $('.modes').insertAdjacentHTML('beforeend', '<button data-mode="students">Оқушылар</button>');
   topics = await db.all('topics'); await marks();
   if (topics[0]) await pick(topics[0].number); else { list(); $('#main').innerHTML = '<h2>Тақырыптар</h2><p>Әзірге тақырып жоқ. Сол жақтан «+ Жаңа тақырып» бас.</p>'; }
   navigator.storage?.persist?.();
