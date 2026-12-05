@@ -281,8 +281,12 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && !el.sheet.hidden)
 async function refresh(quiet) {
   const was = data ? status() : '', fresh = await store.read();
   const key = (d) => JSON.stringify([d.user, d.open, [...d.progress], d.topics]);
+  const core = (d) => JSON.stringify([d.user, d.open, d.topics]);
   if (data && key(fresh) === key(data)) return;
+  // Сабақ ашық тұрса, тек прогресс өзгерсе бетті қайта сызбаймыз — әйтпесе видео басынан басталып кетеді
+  const same = data && core(fresh) === core(data);
   data = fresh;
+  if (same && location.hash.startsWith('#/lesson')) return;
   if (status() !== was && !quiet) location.hash = '#/';
   route();
 }
