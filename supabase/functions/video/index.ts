@@ -1,12 +1,13 @@
 // «video» функциясы — сайт пен Bunny арасындағы күзетші.
 // Bunny кілттері осында ғана (Supabase Secrets): BUNNY_API_KEY, BUNNY_TOKEN_KEY. Браузерге ешқашан берілмейді.
-//   play   — оқушыға сабақ ашық болса, 4 сағатқа жарамды видео сілтемесі
+//   play   — оқушыға сабақ ашық болса, 30 минутқа жарамды видео сілтемесі (ойнатқыш өзі жаңартады)
 //   upload — мұғалімге: Bunny-де бос видео ашып, тікелей жүктеуге рұқсат қолтаңбасы
 //   status — мұғалімге: видео өңделіп болды ма, ұзақтығы қанша
 //   remove — мұғалімге: ескі видеоны Bunny-ден өшіру
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const LIB = '832396';
+const TTL = 30 * 60; // видео сілтемесі қанша секунд жарамды
 const HOST = 'vz-6b89e2e5-d30.b-cdn.net';
 const API = `https://video.bunnycdn.com/library/${LIB}/videos`;
 const cors = {
@@ -23,7 +24,7 @@ const b64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g,
 
 // Bunny CDN token (бүкіл /<guid>/ папкасына — плейлист пен бөліктердің бәріне жарайды)
 async function signedPlaylist(guid: string) {
-  const expires = Math.floor(Date.now() / 1000) + 4 * 3600;
+  const expires = Math.floor(Date.now() / 1000) + TTL;
   const dir = `/${guid}/`;
   const token = b64url(await sha(Deno.env.get('BUNNY_TOKEN_KEY')! + dir + expires + 'token_path=' + dir));
   return `https://${HOST}/bcdn_token=${token}&expires=${expires}&token_path=${encodeURIComponent(dir)}${dir}playlist.m3u8`;

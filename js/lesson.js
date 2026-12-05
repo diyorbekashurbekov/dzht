@@ -23,7 +23,7 @@ export async function videoLesson(box, t, email, saved, onSave, alive, jump) {
   const src = demo ? URL.createObjectURL(file) : '';
   box.innerHTML = `<div class="player"><video ${src ? `src="${src}"` : ''} playsinline disablepictureinpicture controlslist="nodownload noremoteplayback" preload="metadata"></video><div class="wm" aria-hidden="true">${esc(email)}</div><div class="ctl"><div class="cmid"><button data-c="back" aria-label="10 секунд артқа">${P.back}</button><button data-c="play" class="cplay" aria-label="Ойнату">${P.play}</button><button data-c="fwd" aria-label="10 секунд алға">${P.fwd}</button></div><div class="cbar"><span class="ct0">0:00</span><input class="seek" type="range" min="0" max="1" step="0.1" value="0" aria-label="Видеодағы орын"><span class="ct1">0:00</span><button data-c="q" aria-label="Видео сапасы" hidden>Авто</button><button data-c="speed" aria-label="Жылдамдық">1x</button><button data-c="mute" aria-label="Дыбысты өшіру">${P.snd}</button><button class="full" aria-label="Толық экран">${P.full}<span></span></button></div></div></div><h2 class="title">${esc(t.title)}</h2><p id="vsay"></p><a class="gold" id="vnext" href="#/lesson/${t.number}/test">Тестке өту</a>`;
   const v = box.querySelector('video');
-  if (!demo) hls = await attach(v, file);
+  if (!demo) hls = await attach(v, file, () => playUrl(t.number));
   const wm = box.querySelector('.wm'), say = box.querySelector('#vsay'), seen = new Set(saved?.watched || []);
   let done = !!saved?.done, last = 0;
   // Видеоның өзі емес, қорабы үлкейеді: пошта үстінде қалады.
