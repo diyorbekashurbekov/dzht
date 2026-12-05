@@ -3,23 +3,5 @@
   publish = "."
   command = ""
 
-# Қауіпсіздік тақырыптары (headers) — браузерге «не рұқсат, не тыйым» деп айтады.
-# CSP: скрипт тек өз сайтымыздан және сенімді жерлерден (Supabase, Bunny, jsdelivr) жүктеледі.
-# Біреу бөтен код кіргізе алса да, браузер оны іске қоспайды.
-[[headers]]
-  for = "/*"
-  [headers.values]
-    Content-Security-Policy = "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://xaffndxjllxaankjudtr.supabase.co; media-src 'self' blob: https://vz-6b89e2e5-d30.b-cdn.net; connect-src 'self' https://xaffndxjllxaankjudtr.supabase.co wss://xaffndxjllxaankjudtr.supabase.co https://vz-6b89e2e5-d30.b-cdn.net https://video.bunnycdn.com https://cdn.jsdelivr.net; worker-src 'self' blob:; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"
-    X-Frame-Options = "DENY"
-    X-Content-Type-Options = "nosniff"
-    Referrer-Policy = "strict-origin-when-cross-origin"
-    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
-    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
-    Cross-Origin-Opener-Policy = "same-origin-allow-popups"
-
-# Мұғалім бөлмесі іздеу жүйелерінде (Google) көрінбесін
-[[headers]]
-  for = "/admin.html"
-  [headers.values]
-    X-Robots-Tag = "noindex, nofollow"
-    Cache-Control = "no-store"
+# Қауіпсіздік тақырыптары (headers) _headers файлында. CSP: скрипт тек өз сайтымыздан және
+# сенімді жерлерден (Supabase, Bunny, jsdelivr) жүктеледі — бөтен код іске қосылмайды.
