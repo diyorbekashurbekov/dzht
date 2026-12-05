@@ -20,8 +20,10 @@ export async function playUrl(n) {
 // Сапа плеердің өлшеміне қарап шектелмейді: бірден ең жоғары сападан басталады,
 // интернет баяу болса ғана өзі төмендейді. Қайтарылатын функция — тоқтату; .hls — сапаны қолмен таңдау үшін.
 export async function attach(v, src) {
-  if (v.canPlayType('application/vnd.apple.mpegurl')) { v.src = src; return () => v.removeAttribute('src'); }
+  // hls.js бар жерде (компьютер, Android, жаңа iPhone) соны қолданамыз: сапаны біз басқарамыз.
+  // Chrome-ның өз HLS ойнатқышы сапаны төмен таңдап қоятындықтан, ол тек соңғы амал.
   const { default: Hls } = await import('https://cdn.jsdelivr.net/npm/hls.js@1/+esm');
+  if (!Hls.isSupported()) { v.src = src; return () => v.removeAttribute('src'); }
   const h = new Hls({ capLevelToPlayerSize: false, abrEwmaDefaultEstimate: 8_000_000, maxBufferLength: 40 });
   h.loadSource(src); h.attachMedia(v);
   const stop = () => h.destroy(); stop.hls = h;
