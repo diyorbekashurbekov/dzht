@@ -16,13 +16,16 @@ export async function playUrl(n) {
   try { return (await call({ action: 'play', n })).url; } catch (e) { if (e.code === 'none') return null; throw e; }
 }
 
-// HLS ағынын <video>-ға қосу: Safari/iPhone өзі ойнатады, қалғанына hls.js
+// HLS ағынын <video>-ға қосу: Safari/iPhone өзі ойнатады, қалғанына hls.js.
+// Сапа плеердің өлшеміне қарап шектелмейді: бірден ең жоғары сападан басталады,
+// интернет баяу болса ғана өзі төмендейді. Қайтарылатын функция — тоқтату; .hls — сапаны қолмен таңдау үшін.
 export async function attach(v, src) {
   if (v.canPlayType('application/vnd.apple.mpegurl')) { v.src = src; return () => v.removeAttribute('src'); }
   const { default: Hls } = await import('https://cdn.jsdelivr.net/npm/hls.js@1/+esm');
-  const h = new Hls({ capLevelToPlayerSize: true });
+  const h = new Hls({ capLevelToPlayerSize: false, abrEwmaDefaultEstimate: 8_000_000, maxBufferLength: 40 });
   h.loadSource(src); h.attachMedia(v);
-  return () => h.destroy();
+  const stop = () => h.destroy(); stop.hls = h;
+  return stop;
 }
 
 // Мұғалімге: файлды Bunny-ге тікелей, бөліктеп жүктеу (интернет үзілсе, өзі қайта жалғайды)

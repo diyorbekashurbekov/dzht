@@ -21,7 +21,7 @@ export async function videoLesson(box, t, email, saved, onSave, alive, jump) {
   if (!alive()) return null;
   if (!file) { box.innerHTML = `<div class="player empty"><p>Бұл сабақтың видеосы әлі жүктелмеген.</p></div><h2 class="title">${esc(t.title)}</h2>`; return null; }
   const src = demo ? URL.createObjectURL(file) : '';
-  box.innerHTML = `<div class="player"><video ${src ? `src="${src}"` : ''} playsinline disablepictureinpicture controlslist="nodownload noremoteplayback" preload="metadata"></video><div class="wm" aria-hidden="true">${esc(email)}</div><div class="ctl"><div class="cmid"><button data-c="back" aria-label="10 секунд артқа">${P.back}</button><button data-c="play" class="cplay" aria-label="Ойнату">${P.play}</button><button data-c="fwd" aria-label="10 секунд алға">${P.fwd}</button></div><div class="cbar"><span class="ct0">0:00</span><input class="seek" type="range" min="0" max="1" step="0.1" value="0" aria-label="Видеодағы орын"><span class="ct1">0:00</span><button data-c="speed" aria-label="Жылдамдық">1x</button><button data-c="mute" aria-label="Дыбысты өшіру">${P.snd}</button><button class="full" aria-label="Толық экран">${P.full}<span></span></button></div></div></div><h2 class="title">${esc(t.title)}</h2><p id="vsay"></p><a class="gold" id="vnext" href="#/lesson/${t.number}/test">Тестке өту</a>`;
+  box.innerHTML = `<div class="player"><video ${src ? `src="${src}"` : ''} playsinline disablepictureinpicture controlslist="nodownload noremoteplayback" preload="metadata"></video><div class="wm" aria-hidden="true">${esc(email)}</div><div class="ctl"><div class="cmid"><button data-c="back" aria-label="10 секунд артқа">${P.back}</button><button data-c="play" class="cplay" aria-label="Ойнату">${P.play}</button><button data-c="fwd" aria-label="10 секунд алға">${P.fwd}</button></div><div class="cbar"><span class="ct0">0:00</span><input class="seek" type="range" min="0" max="1" step="0.1" value="0" aria-label="Видеодағы орын"><span class="ct1">0:00</span><button data-c="q" aria-label="Видео сапасы" hidden>Авто</button><button data-c="speed" aria-label="Жылдамдық">1x</button><button data-c="mute" aria-label="Дыбысты өшіру">${P.snd}</button><button class="full" aria-label="Толық экран">${P.full}<span></span></button></div></div></div><h2 class="title">${esc(t.title)}</h2><p id="vsay"></p><a class="gold" id="vnext" href="#/lesson/${t.number}/test">Тестке өту</a>`;
   const v = box.querySelector('video');
   if (!demo) hls = await attach(v, file);
   const wm = box.querySelector('.wm'), say = box.querySelector('#vsay'), seen = new Set(saved?.watched || []);
@@ -46,6 +46,21 @@ export async function videoLesson(box, t, email, saved, onSave, alive, jump) {
   const where = () => { const d = v.duration || 0; seek.value = v.currentTime; seek.style.setProperty('--p', d ? v.currentTime / d * 100 + '%' : '0%'); seek.setAttribute('aria-valuetext', clock(Math.floor(v.currentTime))); box.querySelector('.ct0').textContent = clock(Math.floor(v.currentTime)); };
   const look = () => { const b = C('play'); b.innerHTML = v.paused ? P.play : P.pause; b.setAttribute('aria-label', v.paused ? 'Ойнату' : 'Тоқтату'); wake(); };
   C('play').onclick = toggle; C('back').onclick = () => skip(-10); C('fwd').onclick = () => skip(10);
+  // Сапа: Авто → 1080p → 720p → … (тек hls.js-те; iPhone өзі ең жақсысын таңдайды)
+  const H = hls?.hls;
+  if (H) {
+    const qb = C('q'), pick = () => H.levels.map((l, i) => ({ i, h: Math.min(l.width, l.height) })).sort((a, b) => b.h - a.h);
+    const label = () => { qb.textContent = H.autoLevelEnabled ? 'Авто' : pick().find((x) => x.i === H.currentLevel || x.i === H.nextLevel)?.h + 'p'; };
+    const ready = () => { qb.hidden = H.levels.length < 2; label(); };
+    H.on('hlsManifestParsed', ready); if (H.levels.length) ready();
+    H.on('hlsLevelSwitched', label);
+    qb.onclick = () => {
+      const all = [-1, ...pick().map((x) => x.i)], now = H.autoLevelEnabled ? -1 : H.currentLevel;
+      const next = all[(all.indexOf(now) + 1) % all.length];
+      H.currentLevel = next; label(); if (next >= 0) qb.textContent = pick().find((x) => x.i === next).h + 'p';
+      wake();
+    };
+  }
   C('speed').onclick = () => { v.playbackRate = speeds[(speeds.indexOf(v.playbackRate) + 1) % speeds.length]; C('speed').textContent = v.playbackRate + 'x'; wake(); };
   C('mute').onclick = () => { v.muted = !v.muted; C('mute').innerHTML = v.muted ? P.off : P.snd; C('mute').setAttribute('aria-label', v.muted ? 'Дыбысты қосу' : 'Дыбысты өшіру'); };
   seek.oninput = () => { v.currentTime = +seek.value; where(); wake(); };
