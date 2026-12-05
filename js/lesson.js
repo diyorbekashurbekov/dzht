@@ -50,14 +50,15 @@ export async function videoLesson(box, t, email, saved, onSave, alive, jump) {
   const H = hls?.hls;
   if (H) {
     const qb = C('q'), pick = () => H.levels.map((l, i) => ({ i, h: Math.min(l.width, l.height) })).sort((a, b) => b.h - a.h);
-    const label = () => { qb.textContent = H.autoLevelEnabled ? 'Авто' : pick().find((x) => x.i === H.currentLevel || x.i === H.nextLevel)?.h + 'p'; };
+    // choice — оқушы таңдаған сапа (-1 = Авто). Плеер ауысып біткенше ескісін айтатындықтан, өзіміз есте сақтаймыз.
+    let choice = -1;
+    const label = () => { qb.textContent = choice < 0 ? 'Авто' : pick().find((x) => x.i === choice)?.h + 'p'; };
     const ready = () => { qb.hidden = H.levels.length < 2; label(); };
     H.on('hlsManifestParsed', ready); if (H.levels.length) ready();
-    H.on('hlsLevelSwitched', label);
     qb.onclick = () => {
-      const all = [-1, ...pick().map((x) => x.i)], now = H.autoLevelEnabled ? -1 : H.currentLevel;
-      const next = all[(all.indexOf(now) + 1) % all.length];
-      H.currentLevel = next; label(); if (next >= 0) qb.textContent = pick().find((x) => x.i === next).h + 'p';
+      const all = [-1, ...pick().map((x) => x.i)];
+      choice = all[(all.indexOf(choice) + 1) % all.length];
+      H.currentLevel = choice; label();
       wake();
     };
   }
