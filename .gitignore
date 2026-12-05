@@ -1,13 +1,3 @@
-node_modules
-.next
-out
-.env
-.env.local
-.env.*.local
-.vercel
-.local
-test-results
-playwright-report
-*.tsbuildinfo
-next-env.d.ts
-.DS_Store
+.claude/
+node_modules/
+.netlify/

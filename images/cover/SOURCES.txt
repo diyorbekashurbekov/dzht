@@ -1,0 +1,11 @@
+Мұқаба фотолары — Unsplash (https://unsplash.com/license): тегін, коммерциялық қолдануға рұқсат, атрибуция міндетті емес.
+1.jpg  Гиза пирамидалары   https://unsplash.com/photos/9VwA0ZwYYho  (images.unsplash.com/photo-1678038592327-c5730737f867)
+2.jpg  Афина Акрополі      images.unsplash.com/photo-1603565816030-6b389eeb23cb
+3.jpg  Колизей             images.unsplash.com/photo-1552832230-c0197dd311b5
+4.jpg  Ұлы Қытай қорғаны   images.unsplash.com/photo-1608037521277-154cd1b89191
+5.jpg  Регистан            images.unsplash.com/photo-1719144065955-89a4dadaba41
+Кезең суреттері (images/eras/), Unsplash тегін лицензиясы:
+1.jpg  Ежелгі дүние (Парфенон)  images.unsplash.com/photo-1555993539-1732b0258235
+2.jpg  Орта ғасырлар (қамал)    images.unsplash.com/photo-1588278183316-7c7a88cc683d
+3.jpg  Жаңа заман (кеме)        images.unsplash.com/photo-1605999358548-c8593e96cb83
+4.jpg  Қазіргі заман (пойыз)    images.unsplash.com/photo-1672545701317-5177e9f41166
