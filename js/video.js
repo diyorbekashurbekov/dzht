@@ -12,19 +12,28 @@ async function call(body) {
 }
 
 // Оқушыға: сабақ ашық болса, видео сілтемесі (HLS). Видео жоқ болса — null.
+const hlsLib = () => import('https://cdn.jsdelivr.net/npm/hls.js@1/+esm');
 export async function playUrl(n) {
+  hlsLib().catch(() => {}); // ойнатқышты сілтемені күтіп тұрғанда қатар жүктеп қоямыз — видео тезірек ашылады
   try { return (await call({ action: 'play', n })).url; } catch (e) { if (e.code === 'none') return null; throw e; }
 }
 
 // HLS ағынын <video>-ға қосу: Safari/iPhone өзі ойнатады, қалғанына hls.js.
-// Сапа плеердің өлшеміне қарап шектелмейді: бірден ең жоғары сападан басталады,
-// интернет баяу болса ғана өзі төмендейді. Қайтарылатын функция — тоқтату; .hls — сапаны қолмен таңдау үшін.
+// Сапа плеердің өлшеміне қарап шектелмейді. Видео жеңілірек сападан тез ашылады,
+// интернет жылдамдығын өлшеп, жетсе бірнеше секундта 1080p-ға дейін өзі көтеріледі. Қайтарылатын функция — тоқтату; .hls — сапаны қолмен таңдау үшін.
 export async function attach(v, src) {
   // hls.js бар жерде (компьютер, Android, жаңа iPhone) соны қолданамыз: сапаны біз басқарамыз.
   // Chrome-ның өз HLS ойнатқышы сапаны төмен таңдап қоятындықтан, ол тек соңғы амал.
-  const { default: Hls } = await import('https://cdn.jsdelivr.net/npm/hls.js@1/+esm');
+  const { default: Hls } = await hlsLib();
   if (!Hls.isSupported()) { v.src = src; return () => v.removeAttribute('src'); }
-  const h = new Hls({ capLevelToPlayerSize: false, abrEwmaDefaultEstimate: 8_000_000, maxBufferLength: 40 });
+  const h = new Hls({
+    capLevelToPlayerSize: false,
+    abrEwmaDefaultEstimate: 1_500_000, // басында ~480p: бірінші бөлік тез келеді
+    abrEwmaFastVoD: 2, abrEwmaSlowVoD: 6, // жылдамдықты тез «түсінеді»
+    abrBandWidthUpFactor: 0.8,           // интернет жетсе, сапаны батылырақ көтереді
+    startFragPrefetch: true,
+    maxBufferLength: 30, maxMaxBufferLength: 120,
+  });
   h.loadSource(src); h.attachMedia(v);
   const stop = () => h.destroy(); stop.hls = h;
   return stop;

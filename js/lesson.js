@@ -55,6 +55,12 @@ export async function videoLesson(box, t, email, saved, onSave, alive, jump) {
     const label = () => { qb.textContent = choice < 0 ? 'Авто' : pick().find((x) => x.i === choice)?.h + 'p'; };
     const ready = () => { qb.hidden = H.levels.length < 2; label(); };
     H.on('hlsManifestParsed', ready); if (H.levels.length) ready();
+    // Қолмен таңдалған сапаға интернет жетпей видео тоқтап қалса — «Авто»-ға қайтамыз
+    H.on('hlsError', (_, d) => {
+      if (choice >= 0 && d.details === 'bufferStalledError' && H.bandwidthEstimate < H.levels[choice].bitrate) {
+        choice = -1; H.currentLevel = -1; label();
+      }
+    });
     qb.onclick = () => {
       const all = [-1, ...pick().map((x) => x.i)];
       choice = all[(all.indexOf(choice) + 1) % all.length];
